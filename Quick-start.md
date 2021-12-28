@@ -1,4 +1,6 @@
-# 系统配置要求
+# Quick Start
+
+## 系统配置要求
 
 - 操作系统:ubuntu18
 
@@ -6,18 +8,17 @@
 
 - 最小资源配置:8核16G
 
-
-# BBB与Canvas集成--BBB部署及配置文档
+BBB与Canvas集成--BBB部署及配置文档
 
 *本文档记录及提供bbb服务器配置注意事项及部分问题解决方案，更多的问题解决方案建议参考项目开源社区。*
 
-## 安装前检查
+### 安装前检查
 
 1. 服务器80、443端口空闲
 2. 用于配置SSL证书的解析到公网IP的域名。
 3. 服务器语言环境配置为"en_US.UTF-8"
 
-## BBB部署
+### BBB部署
 
 提供部署脚本"bbb-install.sh"
 `
@@ -36,7 +37,7 @@ wget -qO- https://ubuntu.bigbluebutton.org/bbb-install.sh | bash -s -- -w -a -v 
 
 
 
-## BBB开发
+### BBB开发
 
 1. Git 环境配置   
 
@@ -128,9 +129,9 @@ wget -qO- https://ubuntu.bigbluebutton.org/bbb-install.sh | bash -s -- -w -a -v 
   - `sudo service bbb-web start`
 
 
-# Livego部署
+## Livego部署
 
-## docker安装
+### docker安装
 
 安装相关依赖
 
@@ -154,7 +155,7 @@ echo \
   $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 ```
 
-## 更新安装
+### 更新安装
 
 ```
 sudo apt-get update
@@ -167,7 +168,7 @@ docker安装验证,显示版本号则成功
 docker -v
 ```
 
-## 启动livego
+### 启动livego
 
 ```
 sudo docker run -p 1935:1935 -p 7001:7001 -p 7002:7002 -p 8091:8090 -d gwuhaolin/livego
@@ -181,9 +182,7 @@ docker ps -a
 
 显示livego的容器则成功
 
-# Canvas环境与配置 
-
-## 快速配置(development版本)
+## Canvas快速配置(development） 
 
 ### 前置工作(选做)
 
@@ -537,7 +536,7 @@ kill -9  pid
 bundle exec rails s -b 0.0.0.0 -p 3000
 ```
 
-# 脚本相关参数
+## 脚本相关参数
 
 pdfListen.sh需要填入postgresql的密码，地址，端口，用户等参数
 
@@ -566,3 +565,100 @@ psql "host=127.0.0.1 port=5432 user=canvas  password=yourpassword dbname=canvas"
 # path
 guokehuiyiPath="your guokehuiyi path"
 ```
+
+
+
+
+
+# 实现思路
+
+## 整体架构
+
+系统分为课程管理系统(canvas)和线上会议系统(Bigbulebutton)两部分，我们的设计是将用户权限控制集中于课程管理系统中，通过canvas进入Bigbulebutton，开启课堂/会议直播，从而实现二者的集成。系统框架如下图所示：
+
+![img](https://raw.githubusercontent.com/XDTD/ImgStg/main/clip_image002.jpg)
+
+<center>系统框架图</center>
+
+​    其中，Postgresql作为数据库用于存储用户信息、课程信息等，Redis优化网站缓存，apache2用于课程管理网站的发布。BBB Web实现了BBB的API，允许进行第三方集成，本次软件项目中与Canvas的集成即通过BBB API实现。RedisPubSub提供了BBB服务器上运行的不同应用程序之间的通信通道。BBB Apps是主要应用程序，它将不同的应用程序整合在一起以在会议中提供实时协作。BBB HTML5客户端通过端口443(SSL)直接与BBB服务器连接。
+
+对于该架构下的软件功能，我们分为Canvas复现、BBB复现、系统集成、板书记录功能实现和便携共享功能实现等几部分分别进行分析。
+
+## Canvas复现
+
+Canvas对于用户权限的控制主要通过Postgresql数据库实现，通过数据库存储的信息来判定当前用户是否有执行某些操作的权限； 
+
+后续对Canvas的后台逻辑进行了分析，Canvas基于ruby on rails实现，其将用户的Dashboard作为应用的根目录，通过缓存中是否进行过登录验证来决定跳向登陆界面还是控制台界面，而其控制台会直接显示当前用户拥有/参加的课程，进入课程后会根据用户角色对应的权限显示不同的界面，而课程管理中文件传输、作业考试、讨论区等功能就在此处实现。我们对于代码的更改主要在课程界面处，对应course的controller和view。源码中相关目录为guokehuiyi/canvas/app/models和guokehuiyi/canvas/app/views/courses。
+
+<img src="https://raw.githubusercontent.com/XDTD/ImgStg/main/clip_image004.jpg" alt="img" style="zoom: 67%;" />
+
+<center>Canvas界面</center>
+
+## Bigbulebutton复现
+
+### 概述
+
+Bigbluebutton（BBB）是一个用于在线学习的开源网络会议系统，其使用浏览器对Web实时通信(WebRTC)库的内置支持，提供高质量的音频、视频和屏幕共享。其完整的线上会议系统为我们提供了音视频共享、PPT播放、分组讨论等诸多功能。
+
+​    通过在服务器部署BBB及其Demo，即可实现基于WebRTC的音频共享。BBB的部署及开发流程请参阅项目部署文档。果壳会议的集成实现并未修改BBB的主体代码及架构，而是在BBB Web实现BBB API的基础上进行集成开发。
+
+​    对BBB服务器进行API调用，应用程序会向BBB服务器API端点（服务器域名/bigbluebutton/api）发出HTTPS请求。BBB服务器向所有API调用返回一个XML响应。
+
+<img src="https://raw.githubusercontent.com/XDTD/ImgStg/main/clip_image006.jpg" alt="img" style="zoom: 67%;" />
+
+<center> BBB界面图</center>
+
+​    对于每个传入的API请求，控制器计算整个HTTPS查询字符串和服务器共享密钥的组合的校验和。然后它将传入的校验和与计算出的校验和进行匹配。如果它们匹配，则控制器接受传入的请求。
+
+### 组件功能
+
+BigBlueButton 建立在底层组件的坚实基础之上，包括 NginX、FreeSWITCH、Kurento、Redis、Node.js、React.js 等。如图3所示，BBB各部分功能如下：
+
+·  bbb-html5：在浏览器中加载的 HTML5 客户端。利用 MongoDB 和 React.js 的客户端服务器端 Meteor 应用程序。
+
+·  MongoDB：用于使每个 BigBlueButton 客户端的状态与 BigBlueButton 服务器保持一致。
+
+·  bbb-web：实现 BigBlueButton API 和用于演示的文档转换。
+
+·  Redis PubSub 提供了 BigBlueButton 服务器上运行的不同应用程序之间的通信通道。
+
+·  Redis 数据库：录制会议时，所有事件都存储在 Redis DB 中。当会议结束时，录制处理器将把所有录制的事件以及不同的原始（PDF、WAV、FLV）文件进行处理。
+
+·  akka-bbb-apps：处理服务器上会议状态的服务器端应用程序，它将不同的应用程序整合在一起以在会议中提供实时协作。它提供用户列表、聊天、白板、会议中的演示。
+
+·  bbb-fsesl-akka：向 FreeSWITCH 发送命令的组件。
+
+·  bbb-playback-presentation：录制和播放，创建演示布局。
+
+·  bbb-webrtc-sfu：将来自客户端的传入请求桥接到 Kurento 的服务器。
+
+·  kurento-media-server：用于发送/接收/录制视频的 WebRTC 媒体服务器（网络摄像头和屏幕共享）。
+
+·  bbb-freeswitch-core：用于发送/接收/录制音频的 WebRTC 媒体服务器。
+
+ 
+
+ 
+
+### 基本API调用
+
+其基本关键字及调用参数如下表，更多关键词请参与BBB官方文档。
+
+<center>表.1 API管理关键字</center>
+
+| 关键字 | 功能           |
+| ------ | -------------- |
+| create | 创建会议       |
+| join   | 新用户加入会议 |
+| end    | 结束会议       |
+
+<center>表.2 API调用基本参数</center>
+
+| 参数        | 功能         |
+| ----------- | ------------ |
+| name        | 定义会议名词 |
+| meetingID   | 会议编号     |
+| attendeePW  | 参会者密钥   |
+| moderatorPW | 主持人密钥   |
+
+ 
