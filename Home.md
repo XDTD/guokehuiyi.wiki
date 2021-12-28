@@ -570,7 +570,7 @@ guokehuiyiPath="your guokehuiyi path"
 
 
 
-# 实现思路
+# Software Design
 
 ## 整体架构
 
