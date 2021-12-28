@@ -1,5 +1,3 @@
-# guokehuiyi
-
 # 系统配置要求
 
 - 操作系统:ubuntu18
@@ -130,7 +128,7 @@ wget -qO- https://ubuntu.bigbluebutton.org/bbb-install.sh | bash -s -- -w -a -v 
   - `sudo service bbb-web start`
 
 
-# livego部署
+# Livego部署
 
 ## docker安装
 
@@ -183,7 +181,7 @@ docker ps -a
 
 显示livego的容器则成功
 
-# canvas环境与配置 
+# Canvas环境与配置 
 
 ## 快速配置(development版本)
 
