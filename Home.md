@@ -33,6 +33,11 @@ wget -qO- https://ubuntu.bigbluebutton.org/bbb-install.sh | bash -s -- -w -a -v 
 - `-e` 为 Let's Encrypt 提供一个电子邮件地址，以便为主机生成有效的 SSL 证书。
 - (建议安装API演示，以检验各部分功能是否正常)
 - (执行`wget`命令部署BBB时，需要将`bbb.example.com`和`info@example.com`更改为自己的域名和邮箱，尤其是域名需要解析到服务器公网IP)
+- 检验BBB部署是否完成（更多检查选项可通过`sudo bbb-conf`查询：
+  - 开启BBB服务：`sudo bbb-conf --start`
+  - 停止BBB服务：`sudo bbb-conf --stop`
+  - 检查BBB服务状态：`sudo bbb-conf --status`
+  - 检查BBB服务错误：`sudo bbb-conf --check`
 - 检验BBB部署后，可以使用`sudo apt-get purge bbb-demo`卸载API演示
 
 
